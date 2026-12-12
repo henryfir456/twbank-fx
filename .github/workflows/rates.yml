@@ -1,0 +1,47 @@
+name: 更新匯率並部署
+
+on:
+  schedule:
+    # 台灣時間週一到週五 09:00–17:00 每 30 分鐘（GitHub 排程可能延遲幾分鐘）
+    - cron: '*/30 1-9 * * 1-5'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: rates
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 抓台銀匯率
+        run: node scripts/fetch-rates.mjs
+      - name: 有變動就存回 repo
+        run: |
+          if [ -n "$(git status --porcelain rates.json history.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add rates.json history.json
+            git commit -m "更新台銀匯率 $(TZ=Asia/Taipei date '+%Y/%m/%d %H:%M')"
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deploy
+        uses: actions/deploy-pages@v4
