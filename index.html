@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台銀匯率換算</title>
+<meta name="claude:search" content="以臺灣銀行牌告匯率換算外幣與新台幣的計算機，附各國國旗圖示，可設定常用幣種。輸入金額、選擇幣別與現金或即期匯率，即時算出換得的金額，也能外幣對外幣換算。可匯入台銀下載的 CSV 更新匯率，並附全幣別匯率表。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffd84a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="台銀匯率">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#5a6572,#9aa6b2);--line:light-dark(#e3e7ec,#2a323b);--card:light-dark(#f5f7f9,#171d23);--y:#ffd84a;--yi:#101418;--bad:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800}
+h2{font-size:22px;margin:0 0 12px}
+.sub{color:var(--mute);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.calc{border:1px solid var(--line);border-radius:14px;padding:20px}
+label{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #2f6fdf;outline-offset:2px}
+#amt{font-size:28px;font-weight:700;padding:8px 12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);gap:10px;align-items:end;margin:14px 0}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;padding:0 14px}
+button:hover{border-color:var(--mute)}
+#swap{width:48px;padding:0;font-size:20px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips button{min-height:36px;font-size:14px;padding:0 10px}
+.out{background:var(--y);color:var(--yi);border-radius:14px;padding:18px 20px;margin-top:6px}
+.out .big{font-size:clamp(30px,6vw,46px);font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.out .how{font-size:14px;margin-top:6px}
+.out.err{background:var(--card);color:var(--bad)}
+.rates4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.rates4 div{background:var(--card);border-radius:10px;padding:8px 12px}
+.rates4 b{display:block;font-size:20px}
+.rates4 span{font-size:13px;color:var(--mute)}
+.rates4 .on{outline:2px solid var(--ink)}
+.side{display:flex;flex-direction:column;gap:20px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:500}
+tbody tr{cursor:pointer}
+tbody tr:hover,tbody tr.sel{background:var(--card)}
+.meta{font-size:14px;color:var(--mute)}
+.meta b{color:var(--ink)}
+details{border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+details p{font-size:15px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#msg{font-size:14px;margin-top:8px;min-height:1.4em}
+.flag{width:30px;height:20px;border-radius:3px;box-shadow:0 0 0 1px var(--line);flex:none;vertical-align:middle;display:inline-block}
+.lf{display:flex;align-items:center;gap:6px}
+.favs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.favs button{display:flex;align-items:center;gap:6px;font-size:14px;padding:0 10px}
+.favs button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+td .nm{display:inline-flex;align-items:center;gap:8px}
+.star{min-height:36px;width:36px;padding:0;border:0;background:none;font-size:20px;color:var(--mute);line-height:1}
+.star[aria-pressed=true]{color:#e0a800}
+.th{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.th button{font-size:14px}
+.trend{margin-top:16px}
+.trend h3{font-size:16px;margin:0 0 4px}
+#chart{width:100%;height:160px;display:block}
+#chart text{font-size:12px;fill:var(--mute)}
+.tstats{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.tstats b{color:var(--ink)}
+.up{color:var(--bad)}.dn{color:light-dark(#067647,#6ce9a6)}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+<h1>台銀匯率換算</h1>
+<p class="sub">依臺灣銀行牌告匯率計算：買外幣用「本行賣出」，賣外幣用「本行買入」。</p>
+
+<div class="grid">
+<section class="calc" aria-label="換算">
+  <label for="amt">金額</label>
+  <input id="amt" inputmode="decimal" autocomplete="off" value="1000">
+  <div class="chips" id="quick"></div>
+
+  <div class="row">
+    <div><label for="from" class="lf"><span id="ff"></span>我有</label><select id="from"></select></div>
+    <button id="swap" type="button" aria-label="對調幣別" title="對調">⇄</button>
+    <div><label for="to" class="lf"><span id="tf"></span>想換成</label><select id="to"></select></div>
+  </div>
+
+  <label>常用幣種</label>
+  <div class="favs" id="favs"></div>
+
+  <label>匯率種類</label>
+  <div class="seg" role="group" aria-label="匯率種類">
+    <button type="button" data-k="cash" aria-pressed="true">現金（臨櫃換鈔）</button>
+    <button type="button" data-k="spot" aria-pressed="false">即期（帳戶轉換）</button>
+  </div>
+
+  <div class="out" id="out" aria-live="polite"><div class="big" id="big">–</div><div class="how" id="how"></div></div>
+  <div class="rates4" id="r4"></div>
+  <div class="trend" id="trend" hidden>
+    <h3 id="ttl">近 30 天走勢</h3>
+    <div class="tstats" id="tst"></div>
+    <svg id="chart" role="img" aria-label="近 30 天匯率走勢"></svg>
+  </div>
+</section>
+
+<div class="side">
+  <section>
+    <div class="th"><h2>牌告匯率</h2><button type="button" id="all" aria-pressed="false">顯示全部幣別</button></div>
+    <p class="meta" id="stamp"></p>
+    <p class="meta" id="hint"></p>
+    <div class="scroll">
+    <table>
+      <thead><tr><th>常用・幣別</th><th>現金買入</th><th>現金賣出</th><th>即期買入</th><th>即期賣出</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+    </div>
+  </section>
+
+  <details id="upd">
+    <summary>更新成最新匯率</summary>
+    <p>匯率每 30 分鐘（台灣時間週一至週五 9:00–17:00）會自動更新。如果想立刻用台銀最新牌價，也可以手動匯入：</p>
+    <p>1. 點 <a href="https://rate.bot.com.tw/xrt/flcsv/0/day" target="_blank" rel="noopener">下載台銀今日匯率 CSV</a>，再把檔案選入或拖進下面。<br>
+       2. 或打開 <a href="https://rate.bot.com.tw/xrt?Lang=zh-TW" target="_blank" rel="noopener">台銀牌告匯率頁</a>，全選複製表格，貼到下面。</p>
+    <input type="file" id="file" accept=".csv,text/csv,text/plain" aria-label="選擇台銀 CSV 檔">
+    <textarea id="paste" rows="4" placeholder="把 CSV 內容或網頁表格貼在這裡" style="margin-top:8px"></textarea>
+    <div class="acts">
+      <button type="button" id="apply">套用貼上的內容</button>
+      <button type="button" id="reset">改回自動更新匯率</button>
+    </div>
+    <div id="msg"></div>
+  </details>
+</div>
+</div>
+<p class="note">走勢圖使用台銀每日牌價。匯率僅供試算，實際以台銀交易當下牌價為準；部分幣別只有現金或只有即期報價。</p>
+</main>
+
+<script>
+{
+const NAMES={USD:'美金',HKD:'港幣',GBP:'英鎊',AUD:'澳幣',CAD:'加拿大幣',SGD:'新加坡幣',CHF:'瑞士法郎',JPY:'日圓',ZAR:'南非幣',SEK:'瑞典幣',NZD:'紐元',THB:'泰幣',PHP:'菲國比索',IDR:'印尼幣',EUR:'歐元',KRW:'韓元',VND:'越南盾',MYR:'馬來幣',CNY:'人民幣',TWD:'新台幣'};
+// 內建：台銀牌告 2026/12/12 09:25（現金買入, 現金賣出, 即期買入, 即期賣出）
+const BUILTIN={time:'2026/12/12 09:25',src:'內建',rates:{
+USD:[32.69,33.36,33.015,33.165],HKD:[4.071,4.275,4.192,4.262],GBP:[41.58,43.7,42.475,43.105],AUD:[21.2,21.98,21.415,21.76],CAD:[22.52,23.43,22.85,23.18],SGD:[24.94,25.85,25.41,25.63],CHF:[37.54,38.74,38.15,38.54],JPY:[0.1959,0.2087,0.2027,0.2077],ZAR:[null,null,1.852,1.942],SEK:[null,null,3.11,3.23],NZD:[17.34,18.19,17.67,17.97],THB:[0.8461,1.0361,0.9565,1.0025],PHP:[0.451,0.583,null,null],IDR:[0.00138,0.00208,null,null],EUR:[34.88,36.22,35.395,35.995],KRW:[0.02323,0.02713,null,null],VND:[0.00102,0.00143,null,null],MYR:[6.904,8.429,null,null],CNY:[4.854,5.016,4.921,4.981]}};
+
+const STAR=(cx,cy,r,rot=0)=>{let p=[];for(let i=0;i<10;i++){const a=Math.PI/5*i-Math.PI/2+rot,q=i%2?r*.4:r;p.push((cx+q*Math.cos(a)).toFixed(2)+','+(cy+q*Math.sin(a)).toFixed(2))}return`<polygon points="${p.join(' ')}"/>`};
+const UK=`<rect width="30" height="20" fill="#012169"/><path d="M0 0L30 20M30 0L0 20" stroke="#fff" stroke-width="4"/><path d="M0 0L30 20M30 0L0 20" stroke="#C8102E" stroke-width="1.5"/><path d="M15 0V20M0 10H30" stroke="#fff" stroke-width="6"/><path d="M15 0V20M0 10H30" stroke="#C8102E" stroke-width="3.5"/>`;
+const FLAGS={
+TWD:`<rect width="30" height="20" fill="#FE0000"/><rect width="15" height="10" fill="#000095"/><g fill="#fff">${STAR(7.5,5,3.8)}</g><circle cx="7.5" cy="5" r="1.9" fill="#000095"/><circle cx="7.5" cy="5" r="1.5" fill="#fff"/>`,
+USD:`<rect width="30" height="20" fill="#fff"/>${[0,2,4,6,8,10,12].map(i=>`<rect y="${i*20/13}" width="30" height="${20/13}" fill="#B22234"/>`).join('')}<rect width="13" height="${140/13}" fill="#3C3B6E"/><g fill="#fff">${[[3,2.5],[6.5,2.5],[10,2.5],[4.7,5.4],[8.3,5.4],[3,8.3],[6.5,8.3],[10,8.3]].map(([x,y])=>STAR(x,y,.9)).join('')}</g>`,
+HKD:`<rect width="30" height="20" fill="#DE2910"/><g fill="#fff">${[0,1,2,3,4].map(i=>`<ellipse cx="15" cy="6.6" rx="1.6" ry="3.2" transform="rotate(${i*72} 15 10)"/>`).join('')}</g>`,
+GBP:UK,
+AUD:'',
+CAD:`<rect width="30" height="20" fill="#fff"/><rect width="7.5" height="20" fill="#D52B1E"/><rect x="22.5" width="7.5" height="20" fill="#D52B1E"/><path fill="#D52B1E" d="M15 3.5l1.2 2.3 1.6-.6-.6 3.6 2-1.8.6 1.2 1.9-.3-.6 2 .9.6-3.4 2.6.3 1.2-3.4-.5V17h-.9v-3.2l-3.4.5.3-1.2-3.4-2.6.9-.6-.6-2 1.9.3.6-1.2 2 1.8-.6-3.6 1.6.6z"/>`,
+SGD:`<rect width="30" height="20" fill="#fff"/><rect width="30" height="10" fill="#EF3340"/><circle cx="6.5" cy="5" r="3.3" fill="#fff"/><circle cx="7.8" cy="5" r="3.1" fill="#EF3340"/><g fill="#fff">${[[10,2.6],[12.2,4.2],[11.4,6.8],[8.6,6.8],[7.8,4.2]].map(([x,y])=>STAR(x,y,.8)).join('')}</g>`,
+CHF:`<rect width="30" height="20" fill="#DA291C"/><path d="M13 4h4v4h4v4h-4v4h-4v-4H9V8h4z" fill="#fff"/>`,
+JPY:`<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#BC002D"/>`,
+ZAR:`<rect width="30" height="20" fill="#fff"/><path d="M0 0H30V6.7H12z" fill="#E03C31"/><path d="M0 20H30V13.3H12z" fill="#001489"/><path d="M0 0L13 10L0 20M13 10H30" stroke="#007749" stroke-width="5" fill="none"/><path d="M0 3L9 10L0 17z" fill="#FFB81C"/><path d="M0 4.6L7 10L0 15.4z" fill="#000"/>`,
+SEK:`<rect width="30" height="20" fill="#006AA7"/><path d="M0 10H30M11 0V20" stroke="#FECC02" stroke-width="4"/>`,
+NZD:`<svg width="15" height="10" viewBox="0 0 30 20">${UK}</svg><g fill="#C8102E" stroke="#fff" stroke-width=".4">${[[22,4],[19,9],[25,8.5],[22,15]].map(([x,y])=>STAR(x,y,1.5)).join('')}</g>`,
+THB:`<rect width="30" height="20" fill="#A51931"/><rect y="3.33" width="30" height="13.33" fill="#F4F5F8"/><rect y="6.67" width="30" height="6.67" fill="#2D2A4A"/>`,
+PHP:`<rect width="30" height="10" fill="#0038A8"/><rect y="10" width="30" height="10" fill="#CE1126"/><path d="M0 0L17 10L0 20z" fill="#fff"/><circle cx="5.5" cy="10" r="2.2" fill="#FCD116"/>`,
+IDR:`<rect width="30" height="20" fill="#fff"/><rect width="30" height="10" fill="#CE1126"/>`,
+EUR:`<rect width="30" height="20" fill="#003399"/><g fill="#FFCC00">${[...Array(12)].map((_,i)=>STAR(15+6*Math.cos(i*Math.PI/6),10+6*Math.sin(i*Math.PI/6),1)).join('')}</g>`,
+KRW:`<rect width="30" height="20" fill="#fff"/><path d="M11 10a4 4 0 0 1 8 0z" fill="#CD2E3A"/><path d="M11 10a4 4 0 0 0 8 0z" fill="#0047A0"/><g stroke="#000" stroke-width="1"><path d="M4 4.5l3-3M5 5.5l3-3M6 6.5l3-3M21 3.5l3 3M22 2.5l3 3M23 1.5l3 3M4 15.5l3 3M5 14.5l3 3M6 13.5l3 3M21 16.5l3-3M22 17.5l3-3M23 18.5l3-3"/></g>`,
+VND:`<rect width="30" height="20" fill="#DA251D"/><g fill="#FFFF00">${STAR(15,10.5,5.5)}</g>`,
+MYR:`<rect width="30" height="20" fill="#fff"/>${[0,2,4,6,8,10,12].map(i=>`<rect y="${i*20/14}" width="30" height="${20/14}" fill="#CC0001"/>`).join('')}<rect width="15" height="${160/14}" fill="#010066"/><circle cx="6" cy="5.7" r="3.6" fill="#FFCC00"/><circle cx="7.2" cy="5.7" r="3" fill="#010066"/><g fill="#FFCC00">${STAR(11.2,5.7,2.6)}</g>`,
+CNY:`<rect width="30" height="20" fill="#EE1C25"/><g fill="#FFFF00">${STAR(5,5,3)}${[[10,2],[12,4],[12,7],[10,9]].map(([x,y])=>STAR(x,y,1)).join('')}</g>`};
+FLAGS.AUD=`<rect width="30" height="20" fill="#012169"/><svg width="15" height="10" viewBox="0 0 30 20">${UK}</svg><g fill="#fff">${STAR(7.5,15,2.2)}${[[22.5,4],[19,9],[26,8],[22.5,16.5]].map(([x,y])=>STAR(x,y,1.2)).join('')}</g>`;
+FLAGS.NZD=`<rect width="30" height="20" fill="#012169"/>`+FLAGS.NZD;
+const flag=c=>`<svg class="flag" viewBox="0 0 30 20" aria-hidden="true">${FLAGS[c]||`<rect width="30" height="20" fill="#888"/>`}</svg>`;
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let data=store.get('fx.data')||BUILTIN;
+let st=Object.assign({amt:'1000',from:'TWD',to:'USD',kind:'cash',favs:['USD','JPY','EUR','CNY','KRW','HKD'],all:false},store.get('fx.state')||{});
+if(!Array.isArray(st.favs))st.favs=[];
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nm=c=>(NAMES[c]||c)+' '+c;
+const fmtR=v=>v==null?'–':String(v);
+const fmt=(v,c)=>{const d=['JPY','KRW','VND','IDR','TWD'].includes(c)?0:2;return v.toLocaleString('zh-TW',{minimumFractionDigits:d,maximumFractionDigits:d})};
+
+function fillSelects(){
+  const codes=['TWD',...Object.keys(data.rates)];
+  const o=c=>`<option value="${esc(c)}">${esc(nm(c))}</option>`;
+  const fv=codes.filter(c=>c==='TWD'||st.favs.includes(c)),ot=codes.filter(c=>!fv.includes(c));
+  const opts=`<optgroup label="常用">${fv.map(o).join('')}</optgroup>`+(ot.length?`<optgroup label="其他">${ot.map(o).join('')}</optgroup>`:'');
+  $('from').innerHTML=opts;$('to').innerHTML=opts;
+  if(!codes.includes(st.from))st.from='TWD';
+  if(!codes.includes(st.to))st.to=codes[1]||'TWD';
+  $('from').value=st.from;$('to').value=st.to;
+}
+function table(){
+  $('stamp').innerHTML=`牌告時間 <b>${esc(data.time||'未知')}</b>・來源：${esc(data.src||'')}`;
+  const all=st.all||!st.favs.length;
+  $('all').textContent=all?'只看常用':'顯示全部幣別';$('all').setAttribute('aria-pressed',all);
+  $('hint').textContent=all?'點星號加入或移除常用幣種。':`目前只顯示 ${st.favs.length} 個常用幣種。`;
+  $('tb').innerHTML=Object.entries(data.rates).filter(([c])=>all||st.favs.includes(c)).map(([c,r])=>`<tr data-c="${esc(c)}"${c===st.from||c===st.to?' class="sel"':''}><td><span class="nm"><button type="button" class="star" data-f="${esc(c)}" aria-pressed="${st.favs.includes(c)}" aria-label="常用 ${esc(c)}">${st.favs.includes(c)?'★':'☆'}</button>${flag(c)}${esc(nm(c))}</span></td>${r.map(v=>`<td>${esc(fmtR(v))}</td>`).join('')}</tr>`).join('');
+}
+// 銀行買入你的外幣 => 買入價；賣你外幣 => 賣出價
+function rate(c,side){const r=data.rates[c];if(!r)return null;const i=(st.kind==='cash'?0:2)+(side==='sell'?1:0);return r[i]}
+function calc(){
+  const a=parseFloat(String(st.amt).replace(/,/g,''));
+  const out=$('out');out.classList.remove('err');
+  const kindN=st.kind==='cash'?'現金':'即期';
+  let how=[],ok=true,twd=a;
+  if(!(a>=0)){$('big').textContent='請輸入金額';$('how').textContent='';out.classList.add('err');return r4()}
+  if(st.from===st.to){$('big').textContent=fmt(a,st.to)+' '+st.to;$('how').textContent='相同幣別，不需換算';return r4()}
+  if(st.from!=='TWD'){const b=rate(st.from,'buy');if(b==null)ok=false;else{twd=a*b;how.push(`${fmt(a,st.from)} ${st.from} × ${kindN}買入 ${b} = ${fmt(twd,'TWD')} TWD`)}}
+  let res=twd;
+  if(ok&&st.to!=='TWD'){const s=rate(st.to,'sell');if(s==null)ok=false;else{res=twd/s;how.push(`${fmt(twd,'TWD')} TWD ÷ ${kindN}賣出 ${s} = ${fmt(res,st.to)} ${st.to}`)}}
+  if(!ok){out.classList.add('err');$('big').textContent='台銀沒有這個幣別的'+kindN+'報價';$('how').textContent='請改選'+(st.kind==='cash'?'即期':'現金')+'匯率';return r4()}
+  $('big').textContent=fmt(res,st.to)+' '+(NAMES[st.to]||st.to);
+  $('how').textContent=how.join('；');
+  r4();
+}
+function r4(){
+  const c=st.to!=='TWD'?st.to:st.from;
+  if(c==='TWD'||!data.rates[c]){$('r4').innerHTML='';return}
+  const r=data.rates[c];const L=['現金買入','現金賣出','即期買入','即期賣出'];
+  const used=new Set();
+  const base=st.kind==='cash'?0:2;
+  if(st.from===c)used.add(base);
+  if(st.to===c)used.add(base+1);
+  $('r4').innerHTML=r.map((v,i)=>`<div class="${used.has(i)?'on':''}"><span>${esc(nm(c))}・${L[i]}</span><b>${esc(fmtR(v))}</b></div>`).join('');
+}
+function favs(){
+  const cur=st.to!=='TWD'?st.to:st.from;
+  $('favs').innerHTML=st.favs.filter(c=>data.rates[c]).map(c=>`<button type="button" data-c="${esc(c)}" class="${c===st.from||c===st.to?'on':''}">${flag(c)}${esc(NAMES[c]||c)}</button>`).join('')||'<span class="meta">在右邊匯率表點星號加入常用幣種</span>';
+  $('ff').innerHTML=flag(st.from);$('tf').innerHTML=flag(st.to);
+}
+function render(){
+  favs();if(typeof trend==='function'&&hist)trend();
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===st.kind));
+  table();calc();store.set('fx.state',st);
+}
+
+// 解析台銀 CSV 或網頁貼上的表格
+function parse(text){
+  const rates={};let time=null;
+  const tm=text.match(/(\d{4}\/\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2})/);if(tm)time=tm[1];
+  const num=s=>{s=(s||'').trim();const v=parseFloat(s);return s===''||s==='-'||!(v>0)?null:v};
+  for(const line of text.split(/\r?\n/)){
+    const cells=line.replace(/^﻿/,'').split(',').map(s=>s.trim());
+    if(cells.length>12&&/^[A-Z]{3}$/.test(cells[0])){
+      const i=cells.indexOf('本行賣出');if(i<0)continue;
+      rates[cells[0]]=[num(cells[2]),num(cells[i+1]),num(cells[3]),num(cells[i+2])];continue;
+    }
+    const m=line.match(/\(([A-Z]{3})\)|^\s*([A-Z]{3})\b/);
+    if(m){const c=m[1]||m[2];const rest=line.slice(line.indexOf(c)+3);
+      const toks=rest.match(/-|\d+(?:\.\d+)?/g)||[];
+      if(toks.length>=4)rates[c]=toks.slice(0,4).map(num);}
+  }
+  return Object.keys(rates).length?{rates,time}:null;
+}
+function load(text,src){
+  const p=parse(text);
+  if(!p){$('msg').textContent='看不懂這份內容，請確認是台銀的 CSV 或匯率表格。';return}
+  const now=new Date();const pad=n=>String(n).padStart(2,'0');
+  data={rates:p.rates,time:p.time||`${now.getFullYear()}/${pad(now.getMonth()+1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}（匯入時間）`,src};
+  store.set('fx.data',data);store.set('fx.manualAt',Date.now());fillSelects();render();
+  $('msg').textContent=`已更新 ${Object.keys(p.rates).length} 種幣別。`;
+}
+
+$('quick').innerHTML=[100,1000,5000,10000,50000].map(v=>`<button type="button" data-v="${v}">${v.toLocaleString()}</button>`).join('');
+$('quick').addEventListener('click',e=>{const v=e.target.dataset.v;if(v){st.amt=v;$('amt').value=v;render()}});
+$('amt').value=st.amt;
+$('amt').addEventListener('input',e=>{st.amt=e.target.value;calc();store.set('fx.state',st)});
+$('from').addEventListener('change',e=>{st.from=e.target.value;render()});
+$('to').addEventListener('change',e=>{st.to=e.target.value;render()});
+$('swap').addEventListener('click',()=>{[st.from,st.to]=[st.to,st.from];$('from').value=st.from;$('to').value=st.to;render()});
+document.querySelector('.seg').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(k){st.kind=k;render()}});
+$('tb').addEventListener('click',e=>{const f=e.target.closest('.star')?.dataset.f;if(f){st.favs=st.favs.includes(f)?st.favs.filter(x=>x!==f):[...st.favs,f];fillSelects();render();return}const c=e.target.closest('tr')?.dataset.c;if(!c)return;if(st.from==='TWD'||st.from===c){st.to=c}else{st.from=c}$('from').value=st.from;$('to').value=st.to;render()});
+$('all').addEventListener('click',()=>{st.all=!(st.all||!st.favs.length);render()});
+$('favs').addEventListener('click',e=>{const c=e.target.closest('button')?.dataset.c;if(!c)return;if(st.to==='TWD'&&st.from!=='TWD')st.from=c;else st.to=c;$('from').value=st.from;$('to').value=st.to;render()});
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;load(await f.text(),'台銀 CSV（'+f.name+'）')});
+$('upd').addEventListener('dragover',e=>e.preventDefault());
+$('upd').addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)load(await f.text(),'台銀 CSV（'+f.name+'）')});
+$('apply').addEventListener('click',()=>load($('paste').value,'手動貼上'));
+$('reset').addEventListener('click',()=>{store.set('fx.data',null);store.set('fx.manualAt',null);location.reload()});
+
+// ---- 走勢圖 ----
+let hist=null;
+function trend(){
+  const box=$('trend');
+  const c=st.to!=='TWD'?st.to:st.from;
+  const rows=hist&&hist.data&&hist.data[c];
+  if(!rows||c==='TWD'){box.hidden=true;return}
+  const sell=st.to===c; // 換成外幣 => 看本行賣出
+  const i=1+(st.kind==='cash'?0:2)+(sell?1:0);
+  const pts=rows.map(r=>[r[0],r[i]]).filter(p=>p[1]!=null).slice(-30);
+  box.hidden=false;
+  const kn=(st.kind==='cash'?'現金':'即期')+(sell?'賣出':'買入');
+  $('ttl').textContent=`${NAMES[c]||c} 近 30 天走勢（${kn}）`;
+  const svg=$('chart');
+  if(pts.length<2){$('tst').textContent='這個幣別沒有足夠的'+kn+'歷史資料';svg.innerHTML='';return}
+  const vs=pts.map(p=>p[1]),lo=Math.min(...vs),hi=Math.max(...vs),f=vs[0],l=vs[vs.length-1],ch=(l-f)/f*100;
+  $('tst').innerHTML=`<span>最新 <b>${esc(l)}</b></span><span>最高 <b>${esc(hi)}</b></span><span>最低 <b>${esc(lo)}</b></span><span>30 天變化 <b class="${ch>0?'up':ch<0?'dn':''}">${ch>0?'+':''}${ch.toFixed(2)}%</b></span>`;
+  const W=svg.clientWidth||300,H=160,pl=8,pr=8,pt=10,pb=22;
+  const x=k=>pl+(W-pl-pr)*k/(pts.length-1);
+  const y=v=>hi===lo?H/2:pt+(H-pt-pb)*(hi-v)/(hi-lo);
+  const d=pts.map((p,k)=>(k?'L':'M')+x(k).toFixed(1)+' '+y(p[1]).toFixed(1)).join('');
+  const md=s=>s.slice(5).replace('-','/');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=`<path d="${d}L${x(pts.length-1)} ${H-pb}L${x(0)} ${H-pb}Z" fill="#ffd84a" opacity=".35"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="${x(pts.length-1)}" cy="${y(l)}" r="3.5" fill="currentColor"/><text x="${pl}" y="${H-6}">${esc(md(pts[0][0]))}</text><text x="${W-pr}" y="${H-6}" text-anchor="end">${esc(md(pts[pts.length-1][0]))}</text>`;
+}
+const ro=new ResizeObserver(()=>trend());ro.observe($('chart'));
+
+fillSelects();render();
+
+// ---- 自動匯率與離線 ----
+async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
+getJSON('rates.json').then(j=>{
+  if(!j||!j.rates||data.src==='手動貼上'&&store.get('fx.manualAt')>Date.parse(j.fetched||0))return;
+  data={rates:j.rates,time:j.time||'',src:'台銀（自動更新）'};store.set('fx.data',data);fillSelects();render();
+}).catch(()=>{if(data.src&&data.src.includes('自動'))data.src='台銀（離線，上次更新）';table()});
+getJSON('history.json').then(j=>{hist=j;try{localStorage.setItem('fx.hist',JSON.stringify(j))}catch(e){}trend()}).catch(()=>{hist=store.get('fx.hist');trend()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
